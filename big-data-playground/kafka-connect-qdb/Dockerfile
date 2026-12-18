@@ -4,7 +4,7 @@ RUN apt-get update \
         && apt-get install -y wget \
         && mkdir -p /opt \
         && cd /opt \
-        && wget http://apache.40b.nl/kafka/2.0.0/kafka_2.12-2.0.0.tgz \
+        && wget https://archive.apache.org/dist/kafka/2.0.0/kafka_2.12-2.0.0.tgz \
         && tar -xzf ./kafka* \
         && ln -s /opt/kafka_2.12-2.0.0 /opt/kafka
 

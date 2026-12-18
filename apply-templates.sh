@@ -11,7 +11,6 @@ JQT="scripts/jq-template.awk"
 
 IFS=$'\n'
 
-COMPONENTS="$(jq -r '.components | keys | map(@sh) | join(" ")' ${CONFIG_FILE})"
 VERSIONS="$(jq -r '.versions | keys | map(@sh) | join(" ")' ${CONFIG_FILE})"
 
 generated_warning() {
@@ -53,6 +52,7 @@ for version
 do
 
     export version
+    COMPONENTS="$(jq -r '(.components | keys) - (.versions[env.version].excluded_components // []) | map(@sh) | join(" ")' "${CONFIG_FILE}")"
     echo "+   ${version}"
     mkdir -p "${version}"
 
