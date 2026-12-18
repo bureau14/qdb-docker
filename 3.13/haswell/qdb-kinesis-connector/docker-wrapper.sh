@@ -3,7 +3,9 @@
 set -eu
 
 is_java_cmd() {
-  [ "$(which java)" = "$1" -o "$(readlink -f $(which java))" = "$1" ]
+  local java_path
+  java_path=$(command -v java)
+  [[ "$1" == "$java_path" || "$1" == "$(readlink -f "$java_path")" ]]
 }
 
 is_true() {
@@ -26,41 +28,24 @@ elif ! type "$1" &>/dev/null; then
 fi
 
 get_available_memory () {
-    local default_memory=
+    if [[ -n "$JVM_MEMORY_LIMIT" ]]; then
+        echo $((JVM_MEMORY_LIMIT / (1024 * 1024)))
+        return
+    fi
 
-    local cgroup_version=$(findmnt -o FSTYPE -n /sys/fs/cgroup)
-
-    if [ "${cgroup_version}" = "cgroup2" ]
-    then
-        if [ -f "/sys/fs/cgroup/memory.max" ]
-        then
-            default_memory=$(awk '{ print int($1/1024/1024) }' /sys/fs/cgroup/memory.max)
+    # Amazon Linux lacks findmnt. Read the cgroup limit directly and cap
+    # unlimited or host-sized limits at the memory visible in /proc.
+    local limit_file limit_bytes host_mb
+    host_mb=$(awk '/^MemTotal:/ {print int($2/1024)}' /proc/meminfo)
+    for limit_file in /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory/memory.limit_in_bytes; do
+        [[ -r "$limit_file" ]] || continue
+        read -r limit_bytes < "$limit_file"
+        if [[ "$limit_bytes" != max ]] && (( limit_bytes > 0 && limit_bytes / 1048576 < host_mb )); then
+            echo $((limit_bytes / 1048576))
+            return
         fi
-    elif [ "${cgroup_version}" = "cgroup" ]
-    then
-        if [ -f "/sys/fs/cgroup/memory/memory.limit_in_bytes" ]
-        then
-            default_memory=$(awk '{ print int($1/1024/1024) }' /sys/fs/cgroup/memory/memory.limit_in_bytes)
-        fi
-    fi
-
-    if [ ! -n "${default_memory}" ] || [ "${default_memory}" = "0" ]
-    then
-        # Likely no cgroup, or no cgroup memory limit, attempt to use system total memory
-        default_memory=$(cat /proc/meminfo | grep '^MemTotal' | awk '{print int($2/1024)}')
-    fi
-
-    local memory=""
-    if [ -n "$JVM_MEMORY_LIMIT" ]; then
-        memory=$((JVM_MEMORY_LIMIT / (1024 * 1024)))
-    fi
-
-    # Fallback to default memory limit
-    if [ -z $memory ]; then
-        memory=$default_memory
-    fi
-
-    echo $memory
+    done
+    echo "$host_mb"
 }
 
 export JVM_MEMORY_MB=${JVM_MEMORY_MB:-$(get_available_memory)}

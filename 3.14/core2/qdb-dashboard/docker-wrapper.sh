@@ -11,6 +11,12 @@ fi
 
 echo "Using cluster uri: ${QDB_URI}"
 
+# The YAML-based REST server takes listener and cluster settings as flags.
+# The legacy server reads them from the JSON configuration below.
+if [[ -f /opt/qdb/etc/qdb_rest.yaml ]]; then
+    exec /opt/qdb/bin/qdb_rest --listen-http :40000 --cluster-uri "$QDB_URI"
+fi
+
 ALLOWED_ORIGIN="http://0.0.0.0:3449"
 if [ "${QDB_ALLOWED_ORIGIN}" != "" ]
 then
